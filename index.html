@@ -53,9 +53,14 @@
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1b;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
   footer{text-align:center;color:#9fbfae;font-size:.8rem;margin-top:16px}
+  /* 8-bit snow */
+  #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;image-rendering:pixelated;image-rendering:crisp-edges}
+  .wrap{position:relative;z-index:1}
+  .toast{z-index:2}
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
 <div class="wrap">
   <h1 id="title">Secret Santa</h1>
   <p class="sub" id="subtitle">Draw names, send everyone their own link.</p>
@@ -311,6 +316,84 @@ if (typeof document !== 'undefined') (function () {
   for (let i = 0; i < 5; i++) addRow();
   const saved = load();
   saved && saved.links ? renderResults(saved) : show('setup');
+})();
+
+/* ---------- 8-bit snow ---------- */
+if (typeof document !== 'undefined') (function () {
+  const c = document.getElementById('snow');
+  if (!c || !c.getContext) return;
+  const ctx = c.getContext('2d');
+  const PX = 4;            // size of one "pixel" in screen pixels
+  const FPS = 30;          // a little choppy on purpose, and easy on batteries
+  const MAX_FLAKES = 320;
+  // Sprites, smallest to largest: a dot, a plus, a little snowflake
+  const SPRITES = [
+    [[1]],
+    [[0,1,0],[1,1,1],[0,1,0]],
+    [[0,0,1,0,0],[0,1,0,1,0],[1,0,1,0,1],[0,1,0,1,0],[0,0,1,0,0]]
+  ];
+  const ALPHA = [0.55, 0.8, 1];
+  let W = 0, H = 0, flakes = [];
+
+  function make(anywhere) {
+    const r = Math.random();
+    const k = r < 0.6 ? 0 : r < 0.9 ? 1 : 2;
+    return {
+      k,
+      x: Math.random() * W,
+      y: anywhere ? Math.random() * H : -SPRITES[k].length - Math.random() * 20,
+      vy: (0.5 + Math.random() * 0.5) * (0.35 + k * 0.3), // bigger = closer = faster
+      sway: 0.15 + Math.random() * 0.35,
+      phase: Math.random() * Math.PI * 2,
+      freq: 0.6 + Math.random() * 0.8
+    };
+  }
+
+  function resize() {
+    W = Math.ceil(window.innerWidth / PX);
+    H = Math.ceil(window.innerHeight / PX);
+    c.width = W; c.height = H;
+    const target = Math.min(MAX_FLAKES, Math.round(W * H / 170));
+    while (flakes.length < target) flakes.push(make(true));
+    flakes.length = target;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const f of flakes) {
+      const sp = SPRITES[f.k], n = sp.length, half = (n - 1) / 2;
+      const x0 = Math.round(f.x - half), y0 = Math.round(f.y - half); // snap to the grid
+      ctx.fillStyle = 'rgba(255,255,255,' + ALPHA[f.k] + ')';
+      for (let r = 0; r < n; r++)
+        for (let q = 0; q < n; q++)
+          if (sp[r][q]) ctx.fillRect(x0 + q, y0 + r, 1, 1);
+    }
+  }
+
+  function step(t) {
+    const s = t / 1000;
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      f.y += f.vy;
+      f.x += Math.sin(s * f.freq + f.phase) * f.sway;
+      if (f.x < -6) f.x += W + 12; else if (f.x > W + 6) f.x -= W + 12;
+      if (f.y > H + 6) flakes[i] = make(false);
+    }
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Respect "reduce motion": show a still snowfall instead of animating
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) { draw(); window.addEventListener('resize', draw); return; }
+
+  let last = 0;
+  function loop(t) {
+    if (t - last >= 1000 / FPS) { last = t; step(t); draw(); }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
