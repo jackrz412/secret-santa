@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Secret Santa</title>
+<style>
+  :root{--bg:#0f2a1f;--card:#fffaf2;--ink:#1d1d1b;--muted:#6b665e;--red:#b3261e;--red-d:#8c1c16;--green:#1f5c3f;--line:#e7dfd1}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0%,#1d4a35 0,var(--bg) 60%);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);display:flex;justify-content:center;padding:32px 16px}
+  .wrap{width:100%;max-width:520px}
+  h1{font-family:Georgia,"Times New Roman",serif;color:#fff;font-size:2.2rem;margin:0 0 4px;text-align:center}
+  .sub{color:#cfe3d6;text-align:center;margin:0 0 24px}
+  .card{background:var(--card);border-radius:16px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  h2{font-size:1.1rem;margin:0 0 12px}
+  label{font-weight:600;font-size:.9rem;display:block;margin:0 0 6px}
+  input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+  textarea{resize:vertical;min-height:64px}
+  input:focus,textarea:focus{outline:2px solid var(--green);border-color:transparent}
+  .row{display:flex;gap:8px;margin-bottom:8px}
+  .row input{flex:1}
+  .icon-btn{border:1px solid var(--line);background:#fff;border-radius:10px;width:44px;flex:none;cursor:pointer;font-size:1.1rem;color:var(--muted)}
+  .icon-btn:hover{color:var(--red);border-color:var(--red)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer;background:var(--red);color:#fff;text-decoration:none}
+  .btn:hover{background:var(--red-d)}
+  .btn.ghost{background:transparent;color:var(--green);border:1px solid var(--green)}
+  .btn.ghost:hover{background:#eef5f0}
+  .btn.block{width:100%}
+  .btn.small{padding:7px 12px;font-size:.88rem}
+  .link-add{background:none;border:0;color:var(--green);font:inherit;font-weight:600;cursor:pointer;padding:4px 0;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field{margin-bottom:14px}
+  .err{color:var(--red);font-size:.9rem;min-height:1.3em;margin:0 0 8px}
+  .muted{font-size:.85rem;color:var(--muted)}
+  .links{list-style:none;padding:0;margin:0 0 16px}
+  .links li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .links li:last-child{border-bottom:0}
+  .links .name{font-weight:600;word-break:break-word}
+  .links .acts{display:flex;gap:6px;flex:none}
+  .warn{background:#fff3d6;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;font-size:.9rem;margin-bottom:16px}
+  .stack{display:flex;flex-direction:column;gap:8px}
+  .reveal{text-align:center}
+  .hi{font-size:1.25rem;font-weight:600;margin:0 0 4px}
+  .gift{font-size:4.5rem;line-height:1;margin:16px 0 8px;cursor:pointer;user-select:none;background:none;border:0;transition:transform .2s}
+  .gift:hover{transform:rotate(-6deg) scale(1.05)}
+  .gift.open{animation:pop .5s ease}
+  @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1)}}
+  .target{font-family:Georgia,serif;font-size:2.4rem;color:var(--red);margin:4px 0 8px;word-break:break-word;line-height:1.2}
+  .details{text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:16px;font-size:.95rem}
+  .details div+div{margin-top:6px}
+  .hidden{display:none!important}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1b;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  footer{text-align:center;color:#9fbfae;font-size:.8rem;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">Secret Santa</h1>
+  <p class="sub" id="subtitle">Draw names, send everyone their own link.</p>
+
+  <!-- Organizer: setup -->
+  <div class="card hidden" id="setup">
+    <h2>Who's in?</h2>
+    <div id="names"></div>
+    <button class="link-add" id="addName" type="button">+ Add person</button>
+
+    <div class="field">
+      <label for="evTitle">Group name <span class="muted">(optional)</span></label>
+      <input id="evTitle" placeholder="Secret Santa 2026" maxlength="60">
+    </div>
+    <div class="grid">
+      <div class="field">
+        <label for="budget">Budget <span class="muted">(optional)</span></label>
+        <input id="budget" placeholder="$50" maxlength="30">
+      </div>
+      <div class="field">
+        <label for="date">Exchange date <span class="muted">(optional)</span></label>
+        <input id="date" type="date">
+      </div>
+    </div>
+    <div class="field">
+      <label for="note">Note for everyone <span class="muted">(optional)</span></label>
+      <textarea id="note" maxlength="300" placeholder="Gift swap at J's place after dinner."></textarea>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn block" id="draw" type="button">🎁 Draw names</button>
+    <p class="muted" style="margin:12px 0 0">Nobody sees the full list of matches, including you. Each link shows only its owner's match.</p>
+  </div>
+
+  <!-- Organizer: results -->
+  <div class="card hidden" id="results">
+    <h2>Send each person their link</h2>
+    <div class="warn">Only open <b>your own</b> link. Everyone else's is a surprise, including for you.</div>
+    <ul class="links" id="linkList"></ul>
+    <div class="stack">
+      <button class="btn ghost" id="copyAll" type="button">Copy all links (name + link)</button>
+      <button class="btn ghost" id="restart" type="button">Start over with a new draw</button>
+    </div>
+    <p class="muted" style="margin:12px 0 0">These links stay saved in this browser. If you start over, every old link points to the old draw, so send out the new links to everyone.</p>
+  </div>
+
+  <!-- Participant: reveal -->
+  <div class="card reveal hidden" id="reveal">
+    <p class="hi" id="hiName"></p>
+    <p class="muted" id="hiHint">Tap the gift to see who you're shopping for.</p>
+    <button class="gift" id="gift" type="button" aria-label="Reveal my person">🎁</button>
+    <div id="result" class="hidden">
+      <p class="muted" style="margin:0">You're getting a gift for</p>
+      <p class="target" id="target"></p>
+      <p class="muted">Keep it secret 🤫</p>
+      <div class="details hidden" id="details"></div>
+    </div>
+    <p class="muted" id="notYou" style="margin-top:16px"></p>
+  </div>
+
+  <!-- Bad link -->
+  <div class="card hidden" id="bad">
+    <h2>Hmm, this link looks broken</h2>
+    <p>Part of the link may have gotten cut off. Ask the organizer to send it again, and copy the whole thing.</p>
+  </div>
+
+  <footer>No accounts, no server. Each match lives only inside its own link.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Core logic (no DOM) ---------- */
+
+// Unbiased random integer in [0, n)
+function randInt(n) {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  let x;
+  do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+  return x % n;
+}
+
+// Shuffle everyone into one random circle; each person gives to the next.
+// Everyone gives exactly once and receives exactly once, nobody draws themselves,
+// and there are no closed loops like A<->B.
+function drawCircle(names) {
+  const order = names.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order.map((giver, i) => ({ giver, receiver: order[(i + 1) % order.length] }));
+}
+
+function toB64url(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function fromB64url(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const s = atob(str);
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+
+// Scramble the payload so a match can't be read at a glance from the URL.
+// This only stops accidental peeking. It is not real encryption.
+function seal(obj) {
+  const data = new TextEncoder().encode(JSON.stringify(obj));
+  const key = new Uint8Array(8);
+  crypto.getRandomValues(key);
+  const out = new Uint8Array(1 + key.length + data.length);
+  out[0] = 1; // format version
+  out.set(key, 1);
+  for (let i = 0; i < data.length; i++) out[1 + key.length + i] = data[i] ^ key[i % key.length];
+  return toB64url(out);
+}
+function unseal(token) {
+  const bytes = fromB64url(token);
+  if (bytes.length < 10 || bytes[0] !== 1) throw new Error('bad version');
+  const key = bytes.slice(1, 9);
+  const data = bytes.slice(9).map((b, i) => b ^ key[i % key.length]);
+  const obj = JSON.parse(new TextDecoder().decode(data));
+  if (typeof obj.g !== 'string' || typeof obj.r !== 'string') throw new Error('bad payload');
+  return obj;
+}
+
+function validateNames(raw) {
+  const names = raw.map(n => n.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (names.length < 3) return { error: 'Add at least 3 people.' };
+  const seen = new Set();
+  for (const n of names) {
+    const k = n.toLowerCase();
+    if (seen.has(k)) return { error: `"${n}" is listed twice. Add a last initial to tell them apart.` };
+    seen.add(k);
+  }
+  return { names };
+}
+
+function buildLinks(names, meta, baseUrl) {
+  return drawCircle(names).map(({ giver, receiver }) => ({
+    name: giver,
+    url: baseUrl + '#' + seal({ g: giver, r: receiver, t: meta.title || '', b: meta.budget || '', d: meta.date || '', n: meta.note || '' })
+  }));
+}
+
+/* ---------- UI ---------- */
+if (typeof document !== 'undefined') (function () {
+  const $ = id => document.getElementById(id);
+  const STORE = 'secret-santa-links-v1';
+  const base = location.origin + location.pathname;
+
+  function store(v) { try { v ? localStorage.setItem(STORE, JSON.stringify(v)) : localStorage.removeItem(STORE); } catch (e) {} }
+  function load() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    toast('Copied');
+  }
+  function show(id) { ['setup', 'results', 'reveal', 'bad'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return iso;
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  /* Participant view */
+  const token = location.hash.slice(1);
+  if (token) {
+    let p;
+    try { p = unseal(token); } catch (e) { show('bad'); return; }
+    if (p.t) { $('title').textContent = p.t; document.title = p.t; }
+    $('subtitle').textContent = 'Your secret assignment';
+    $('hiName').textContent = `Hi ${p.g} 👋`;
+    $('notYou').textContent = `Not ${p.g}? Close this page. This link is for ${p.g} only.`;
+    const rows = [];
+    if (p.b) rows.push(['💰 Budget', p.b]);
+    if (p.d) rows.push(['📅 Exchange', fmtDate(p.d)]);
+    if (p.n) rows.push(['📝 Note', p.n]);
+    if (rows.length) {
+      const d = $('details'); d.classList.remove('hidden');
+      rows.forEach(([k, v]) => { const el = document.createElement('div'); const b = document.createElement('b'); b.textContent = k + ': '; el.append(b, document.createTextNode(v)); d.appendChild(el); });
+    }
+    $('gift').addEventListener('click', () => {
+      $('gift').classList.add('open'); $('gift').disabled = true;
+      setTimeout(() => {
+        $('target').textContent = p.r;
+        $('result').classList.remove('hidden');
+        $('hiHint').classList.add('hidden');
+        $('gift').textContent = '🎄';
+        $('notYou').classList.add('hidden');
+      }, 350);
+    });
+    show('reveal');
+    return;
+  }
+
+  /* Organizer view */
+  function addRow(val = '') {
+    const row = document.createElement('div'); row.className = 'row';
+    const inp = document.createElement('input'); inp.placeholder = `Person ${$('names').children.length + 1}`; inp.value = val; inp.maxLength = 40;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const next = row.nextElementSibling; next ? next.querySelector('input').focus() : (addRow(), $('names').lastElementChild.querySelector('input').focus()); } });
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'icon-btn'; rm.textContent = '×'; rm.setAttribute('aria-label', 'Remove');
+    rm.addEventListener('click', () => { if ($('names').children.length > 3) row.remove(); });
+    row.append(inp, rm); $('names').appendChild(row);
+  }
+
+  function renderResults(saved) {
+    $('linkList').innerHTML = '';
+    if (saved.title) $('title').textContent = saved.title;
+    saved.links.forEach(({ name, url }) => {
+      const li = document.createElement('li');
+      const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = name;
+      const acts = document.createElement('span'); acts.className = 'acts';
+      const c = document.createElement('button'); c.className = 'btn small'; c.type = 'button'; c.textContent = 'Copy link';
+      c.addEventListener('click', () => copy(url));
+      acts.appendChild(c);
+      if (navigator.share) {
+        const s = document.createElement('button'); s.className = 'btn small ghost'; s.type = 'button'; s.textContent = 'Share';
+        s.addEventListener('click', () => navigator.share({ title: saved.title || 'Secret Santa', text: `${name}, here's your Secret Santa link:`, url }).catch(() => {}));
+        acts.appendChild(s);
+      }
+      li.append(nm, acts); $('linkList').appendChild(li);
+    });
+    $('copyAll').onclick = () => copy(saved.links.map(l => `${l.name}: ${l.url}`).join('\n\n'));
+    show('results');
+  }
+
+  $('addName').addEventListener('click', () => addRow());
+  $('draw').addEventListener('click', () => {
+    const v = validateNames([...$('names').querySelectorAll('input')].map(i => i.value));
+    if (v.error) { $('err').textContent = v.error; return; }
+    $('err').textContent = '';
+    const meta = { title: $('evTitle').value.trim(), budget: $('budget').value.trim(), date: $('date').value, note: $('note').value.trim() };
+    const saved = { title: meta.title, links: buildLinks(v.names, meta, base) };
+    store(saved); renderResults(saved);
+  });
+  $('restart').addEventListener('click', () => {
+    if (!confirm('Start over? Links you already sent will stop matching the new draw.')) return;
+    store(null); show('setup');
+  });
+
+  for (let i = 0; i < 5; i++) addRow();
+  const saved = load();
+  saved && saved.links ? renderResults(saved) : show('setup');
+})();
+</script>
+</body>
+</html>
